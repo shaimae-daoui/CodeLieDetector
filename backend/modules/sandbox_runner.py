@@ -1,0 +1,44 @@
+import os
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass
+
+IMAGE = "cld-sandbox"
+
+
+@dataclass
+class SandboxResult:
+    stdout: str
+    stderr: str
+    exit_code: int
+    timeout: bool
+
+
+def run_in_sandbox(cmd, files, timeout_sec=30):
+    work = tempfile.mkdtemp(prefix="cld_")
+    name = "cld_" + os.path.basename(work)
+    try:
+        for fname, content in files.items():
+            with open(os.path.join(work, fname), "w", encoding="utf-8") as f:
+                f.write(content)
+        docker = [
+            "docker", "run", "--rm", "--name", name,
+            "--network", "none", "--read-only", "--tmpfs", "/tmp:size=64m",
+            "--memory", "256m", "--memory-swap", "256m", "--cpus", "1", "--pids-limit", "64",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            "-e", "PYTHONDONTWRITEBYTECODE=1",
+            "-e", "HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hyp",
+            "-v", work + ":/work:ro", "-w", "/work", IMAGE,
+        ] + list(cmd)
+        try:
+            p = subprocess.run(docker, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace",
+                               timeout=timeout_sec)
+            return SandboxResult(p.stdout, p.stderr, p.returncode, False)
+        except subprocess.TimeoutExpired:
+            subprocess.run(["docker", "kill", name], capture_output=True)
+            return SandboxResult("", "timeout", -1, True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
