@@ -1,3 +1,4 @@
+"""Stockage SQLite des analyses et des resultats par module."""
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -69,3 +70,4 @@ def get_module_results(analysis_id, path=DEFAULT_DB):
             "SELECT data FROM module_results WHERE analysis_id=? ORDER BY id",
             (analysis_id,)).fetchall()
         return [ModuleResult.model_validate_json(r["data"]) for r in rows]
+

@@ -1,3 +1,4 @@
+"""Execution de code non fiable dans un conteneur Docker durci : sans reseau, lecture seule, limites de ressources (BNF01 a BNF05)."""
 import os
 import shutil
 import subprocess
@@ -42,6 +43,7 @@ def run_in_sandbox(cmd, files, timeout_sec=30):
             return SandboxResult("", "timeout", -1, True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
 
 
 

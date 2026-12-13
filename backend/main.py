@@ -1,3 +1,4 @@
+"""API FastAPI : creation, consultation et re-test des analyses (BF10)."""
 import ast
 import os
 
@@ -85,3 +86,4 @@ def retest(analysis_id: int, body: RetestIn):
     res = res.model_copy(update={"module": "retest"})
     db.save_module_result(analysis_id, res, DB_PATH)
     return {"validated": validated, "result": res.model_dump(mode="json")}
+

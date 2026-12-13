@@ -1,3 +1,4 @@
+"""Schema JSON commun entre les modules : preuves (Evidence) et resultats (ModuleResult) (BNF08)."""
 from enum import Enum
 
 from pydantic import BaseModel
@@ -41,3 +42,4 @@ class ModuleResult(BaseModel):
     evidences: list[Evidence] = []
     metrics: dict[str, float] = {}
     error: str | None = None
+

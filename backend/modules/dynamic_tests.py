@@ -1,3 +1,4 @@
+"""Execution des tests pytest et Hypothesis dans la sandbox et conversion des echecs en preuves (BF05, BF07)."""
 from backend.modules.pytest_runner import run_pytest
 from backend.schemas import Evidence, ModuleResult, ModuleStatus, Severity
 
@@ -30,4 +31,5 @@ def run_dynamic_tests(code, test_code):
     ev = Evidence(type=kind, severity=Severity.HIGH, input=_failing_input(r.stdout),
                   actual=tail, command=CMD)
     return ModuleResult(module="tests", status=ModuleStatus.OK, evidences=[ev])
+
 

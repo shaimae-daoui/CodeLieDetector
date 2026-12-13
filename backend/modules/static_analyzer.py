@@ -1,3 +1,4 @@
+"""Analyse statique : syntaxe (ast), complexite et Halstead (radon), qualite (ruff), securite (bandit) (BF02, BF04)."""
 import ast
 import json
 import os
@@ -58,4 +59,5 @@ def analyze_static(code):
                             evidences=evidences, metrics=metrics)
     except Exception as e:
         return ModuleResult(module="static", status=ModuleStatus.FAILED, error=str(e))
+
 
