@@ -79,7 +79,7 @@ export default function App() {
       {result && (
         <section>
           <h2>Re-tester un correctif</h2>
-          <textarea rows={6} value={fixedCode} onChange={(e) => setFixedCode(e.target.value)} />
+          <textarea rows={6} placeholder="Code complet corrige (avec def)" value={fixedCode} onChange={(e) => setFixedCode(e.target.value)} />
           <button onClick={retest}>Re-tester le correctif</button>
           {retestRes && (
             <p className={retestRes.validated ? "ok" : "error"}>
@@ -114,6 +114,7 @@ export default function App() {
     </div>
   );
 }
+
 
 
 
