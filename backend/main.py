@@ -2,6 +2,7 @@ import ast
 import os
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend import db
@@ -11,6 +12,7 @@ DB_PATH = os.environ.get("CLD_DB", db.DEFAULT_DB)
 PY_HINTS = ("def ", "class ", "import ", "=", "return", "print(", "for ", "if ")
 
 app = FastAPI(title="CodeLieDetector")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
 db.init_db(DB_PATH)
 
 
@@ -54,3 +56,4 @@ def create_analysis(body: AnalysisIn):
 @app.get("/analyses/{analysis_id}")
 def get_analysis(analysis_id: int):
     return _payload(analysis_id)
+
