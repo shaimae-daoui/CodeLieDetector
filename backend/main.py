@@ -6,11 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend import db
-from backend.modules.dependencies import check_dependencies
-from backend.modules.dynamic_tests import run_dynamic_tests
-from backend.modules.parser import parse_code
-from backend.modules.static_analyzer import analyze_static
-from backend.schemas import ModuleResult, ModuleStatus
+from backend.pipeline import run_pipeline
 
 DB_PATH = os.environ.get("CLD_DB", db.DEFAULT_DB)
 PY_HINTS = ("def ", "class ", "import ", "=", "return", "print(", "for ", "if ")
@@ -39,17 +35,6 @@ def validate_input(code):
     return None
 
 
-def _safe(name, fn, *args):
-    try:
-        return fn(*args)
-    except Exception as e:
-        return ModuleResult(module=name, status=ModuleStatus.FAILED, error=str(e))
-
-
-def _not_evaluated(name, reason):
-    return ModuleResult(module=name, status=ModuleStatus.NOT_EVALUATED, error=reason)
-
-
 def _payload(analysis_id):
     a = db.get_analysis(analysis_id, DB_PATH)
     if a is None:
@@ -66,16 +51,7 @@ def create_analysis(body: AnalysisIn):
         raise HTTPException(status_code=422, detail=err)
     aid = db.create_analysis(body.code, body.requirement, DB_PATH)
     db.set_status(aid, "RUNNING", DB_PATH)
-    parsed = parse_code(body.code)
-    results = [_safe("static", analyze_static, body.code)]
-    if parsed.status == "syntax_error":
-        reason = "Erreur de syntaxe ligne " + str(parsed.error_line)
-        results.append(_not_evaluated("dependencies", reason))
-        results.append(_not_evaluated("tests", reason))
-    else:
-        results.append(_safe("dependencies", check_dependencies,
-                             parsed.imports, body.overrides))
-        results.append(_safe("tests", run_dynamic_tests, body.code, body.test_code))
+    _, results = run_pipeline(body.code, body.test_code, body.overrides)
     for r in results:
         db.save_module_result(aid, r, DB_PATH)
     db.set_status(aid, "DONE", DB_PATH)

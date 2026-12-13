@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import db, main
+from backend import db, main, pipeline
 from backend.schemas import ModuleResult, ModuleStatus
 
 
@@ -10,7 +10,7 @@ def client(tmp_path, monkeypatch):
     p = str(tmp_path / "t.db")
     db.init_db(p)
     monkeypatch.setattr(main, "DB_PATH", p)
-    monkeypatch.setattr(main, "check_dependencies", lambda imports, overrides=None: ModuleResult(module="dependencies", status=ModuleStatus.OK))
+    monkeypatch.setattr(pipeline, "check_dependencies", lambda imports, overrides=None: ModuleResult(module="dependencies", status=ModuleStatus.OK))
     return TestClient(main.app)
 
 
@@ -54,7 +54,7 @@ def test_failing_tests_in_api(client):
 def test_module_failure_does_not_stop_others(client, monkeypatch):
     def boom(*a):
         raise RuntimeError("panne")
-    monkeypatch.setattr(main, "run_dynamic_tests", boom)
+    monkeypatch.setattr(pipeline, "run_dynamic_tests", boom)
     r = client.post("/analyses", json={"code": "import os\n", "test_code": "x"})
     mods = {m["module"]: m for m in r.json()["results"]}
     assert r.status_code == 201
@@ -77,8 +77,9 @@ def test_dependencies_receive_imports_and_overrides(client, monkeypatch):
         seen["overrides"] = overrides
         return ModuleResult(module="dependencies", status=ModuleStatus.OK)
 
-    monkeypatch.setattr(main, "check_dependencies", fake)
+    monkeypatch.setattr(pipeline, "check_dependencies", fake)
     client.post("/analyses", json={"code": "import cv2\n",
                                    "overrides": {"cv2": "opencv-python"}})
     assert seen["imports"] == ["cv2"]
     assert seen["overrides"] == {"cv2": "opencv-python"}
+
