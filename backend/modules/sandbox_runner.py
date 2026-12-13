@@ -5,6 +5,7 @@ import tempfile
 from dataclasses import dataclass
 
 IMAGE = "cld-sandbox"
+TMPFS = "/tmp:size=64m"  # nosec B108
 
 
 @dataclass
@@ -24,7 +25,7 @@ def run_in_sandbox(cmd, files, timeout_sec=30):
                 f.write(content)
         docker = [
             "docker", "run", "--rm", "--name", name,
-            "--network", "none", "--read-only", "--tmpfs", "/tmp:size=64m",  # nosec B108
+            "--network", "none", "--read-only", "--tmpfs", TMPFS,
             "--memory", "256m", "--memory-swap", "256m", "--cpus", "1", "--pids-limit", "64",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "-e", "PYTHONDONTWRITEBYTECODE=1",
@@ -41,6 +42,7 @@ def run_in_sandbox(cmd, files, timeout_sec=30):
             return SandboxResult("", "timeout", -1, True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
 
 
 
