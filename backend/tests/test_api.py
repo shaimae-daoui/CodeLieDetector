@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import db, main
+from backend.schemas import ModuleResult, ModuleStatus
 
 
 @pytest.fixture
@@ -9,6 +10,7 @@ def client(tmp_path, monkeypatch):
     p = str(tmp_path / "t.db")
     db.init_db(p)
     monkeypatch.setattr(main, "DB_PATH", p)
+    monkeypatch.setattr(main, "check_dependencies", lambda imports, overrides=None: ModuleResult(module="dependencies", status=ModuleStatus.OK))
     return TestClient(main.app)
 
 
@@ -58,3 +60,25 @@ def test_module_failure_does_not_stop_others(client, monkeypatch):
     assert r.status_code == 201
     assert mods["tests"]["status"] == "FAILED"
     assert mods["static"]["status"] == "OK" and mods["static"]["evidences"]
+
+
+def test_syntax_error_marks_dependents_not_evaluated(client):
+    r = client.post("/analyses", json={"code": "def f(:\n    pass\n", "test_code": "x"})
+    mods = {m["module"]: m for m in r.json()["results"]}
+    assert mods["dependencies"]["status"] == "NOT_EVALUATED"
+    assert mods["tests"]["status"] == "NOT_EVALUATED"
+
+
+def test_dependencies_receive_imports_and_overrides(client, monkeypatch):
+    seen = {}
+
+    def fake(imports, overrides=None):
+        seen["imports"] = list(imports)
+        seen["overrides"] = overrides
+        return ModuleResult(module="dependencies", status=ModuleStatus.OK)
+
+    monkeypatch.setattr(main, "check_dependencies", fake)
+    client.post("/analyses", json={"code": "import cv2\n",
+                                   "overrides": {"cv2": "opencv-python"}})
+    assert seen["imports"] == ["cv2"]
+    assert seen["overrides"] == {"cv2": "opencv-python"}
