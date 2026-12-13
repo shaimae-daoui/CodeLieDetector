@@ -1,4 +1,5 @@
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from backend.modules.dependencies import check_dependencies
 from backend.modules.parser import parse_code
