@@ -6,6 +6,7 @@ const API = "http://127.0.0.1:8000";
 export default function App() {
   const [code, setCode] = useState("");
   const [requirement, setRequirement] = useState("");
+  const [testCode, setTestCode] = useState("");
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -18,7 +19,7 @@ export default function App() {
       const r = await fetch(`${API}/analyses`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, requirement }),
+        body: JSON.stringify({ code, requirement, test_code: testCode }),
       });
       const data = await r.json();
       if (!r.ok) {
@@ -40,6 +41,8 @@ export default function App() {
       <input value={requirement} onChange={(e) => setRequirement(e.target.value)} />
       <label>Code Python</label>
       <textarea rows={12} value={code} onChange={(e) => setCode(e.target.value)} />
+      <label>Tests pytest / Hypothesis (importer le code avec : from solution import ...)</label>
+      <textarea rows={8} value={testCode} onChange={(e) => setTestCode(e.target.value)} />
       <button onClick={analyze} disabled={loading}>
         {loading ? "Analyse..." : "Lancer l'analyse"}
       </button>
@@ -70,3 +73,4 @@ export default function App() {
     </div>
   );
 }
+
