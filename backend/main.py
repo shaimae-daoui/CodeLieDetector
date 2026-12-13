@@ -6,7 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend import db
+from backend.modules.dynamic_tests import run_dynamic_tests
 from backend.pipeline import run_pipeline
+from backend.schemas import ModuleStatus
 
 DB_PATH = os.environ.get("CLD_DB", db.DEFAULT_DB)
 PY_HINTS = ("def ", "class ", "import ", "=", "return", "print(", "for ", "if ")
@@ -61,3 +63,25 @@ def create_analysis(body: AnalysisIn):
 @app.get("/analyses/{analysis_id}")
 def get_analysis(analysis_id: int):
     return _payload(analysis_id)
+
+
+
+class RetestIn(BaseModel):
+    fixed_code: str
+    test_code: str
+
+
+@app.post("/analyses/{analysis_id}/retest")
+def retest(analysis_id: int, body: RetestIn):
+    if db.get_analysis(analysis_id, DB_PATH) is None:
+        raise HTTPException(status_code=404, detail="Analyse introuvable")
+    err = validate_input(body.fixed_code)
+    if err:
+        raise HTTPException(status_code=422, detail=err)
+    if not body.test_code.strip():
+        raise HTTPException(status_code=422, detail="Des tests sont necessaires pour valider un correctif")
+    res = run_dynamic_tests(body.fixed_code, body.test_code)
+    validated = res.status == ModuleStatus.OK and not res.evidences
+    res = res.model_copy(update={"module": "retest"})
+    db.save_module_result(analysis_id, res, DB_PATH)
+    return {"validated": validated, "result": res.model_dump(mode="json")}

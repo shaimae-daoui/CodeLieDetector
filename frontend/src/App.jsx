@@ -41,6 +41,26 @@ export default function App() {
     }
   }
 
+  const [fixedCode, setFixedCode] = useState("");
+  const [retestRes, setRetestRes] = useState(null);
+
+  async function retest() {
+    setError("");
+    setRetestRes(null);
+    try {
+      const r = await fetch(`${API}/analyses/${result.id}/retest`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fixed_code: fixedCode, test_code: testCode }),
+      });
+      const data = await r.json();
+      if (!r.ok) setError(typeof data.detail === "string" ? data.detail : "Erreur");
+      else setRetestRes(data);
+    } catch {
+      setError("API injoignable");
+    }
+  }
+
   return (
     <div className="app">
       <h1>CodeLieDetector</h1>
@@ -56,6 +76,18 @@ export default function App() {
         {loading ? "Analyse..." : "Lancer l'analyse"}
       </button>
       {error && <p className="error">{error}</p>}
+      {result && (
+        <section>
+          <h2>Re-tester un correctif</h2>
+          <textarea rows={6} value={fixedCode} onChange={(e) => setFixedCode(e.target.value)} />
+          <button onClick={retest}>Re-tester le correctif</button>
+          {retestRes && (
+            <p className={retestRes.validated ? "ok" : "error"}>
+              {retestRes.validated ? "Correctif valide : les tests passent" : "Correctif non valide : les tests echouent"}
+            </p>
+          )}
+        </section>
+      )}
       {result && result.results.map((m) => (
         <section key={m.module}>
           <h2>{m.module} <small>({m.status})</small></h2>
@@ -82,6 +114,7 @@ export default function App() {
     </div>
   );
 }
+
 
 
 

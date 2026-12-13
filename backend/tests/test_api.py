@@ -83,3 +83,26 @@ def test_dependencies_receive_imports_and_overrides(client, monkeypatch):
     assert seen["imports"] == ["cv2"]
     assert seen["overrides"] == {"cv2": "opencv-python"}
 
+
+
+BAD_FIX = "def add(a, b):\n    return a - b\n"
+GOOD_FIX = "def add(a, b):\n    return a + b\n"
+TESTS = "from solution import add\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+
+
+def test_retest_good_fix_validated(client):
+    aid = client.post("/analyses", json={"code": BAD_FIX}).json()["id"]
+    r = client.post(f"/analyses/{aid}/retest", json={"fixed_code": GOOD_FIX, "test_code": TESTS})
+    assert r.status_code == 200 and r.json()["validated"] is True
+
+
+def test_retest_bad_fix_not_validated(client):
+    aid = client.post("/analyses", json={"code": BAD_FIX}).json()["id"]
+    r = client.post(f"/analyses/{aid}/retest", json={"fixed_code": BAD_FIX, "test_code": TESTS})
+    assert r.json()["validated"] is False
+
+
+def test_retest_requires_tests_and_known_analysis(client):
+    aid = client.post("/analyses", json={"code": BAD_FIX}).json()["id"]
+    assert client.post(f"/analyses/{aid}/retest", json={"fixed_code": GOOD_FIX, "test_code": " "}).status_code == 422
+    assert client.post("/analyses/999/retest", json={"fixed_code": GOOD_FIX, "test_code": TESTS}).status_code == 404

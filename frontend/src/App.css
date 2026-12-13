@@ -9,3 +9,4 @@ th, td { border: 1px solid #ddd; padding: 6px; text-align: left; font-size: 14px
 .LOW { color: #2563eb; } .MEDIUM { color: #d97706; } .HIGH, .CRITICAL { color: #b91c1c; font-weight: 700; }
 h1, h2, label { color: #1a1a1a; }
 input, textarea { background: #fff; color: #1a1a1a; }
+.ok { color: #15803d; font-weight: 700; }
