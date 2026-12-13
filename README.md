@@ -1,8 +1,8 @@
-# CodeLieDetector
+﻿# CodeLieDetector
 
 **Evidence-Based Trust Assessment of AI-Generated Code**
 
-University Abdelmalek Essaâdi, Faculty of Sciences of Tétouan
+University Abdelmalek EssaÃ¢di, Faculty of Sciences of TÃ©touan
 MQL / M2I-S3, academic year 2026-2027
 
 ## Team
@@ -118,6 +118,8 @@ Run the web interface (http://localhost:5173):
     cd frontend
     npm install
     npm run dev
+
+Examples of AI-style code with one defect each are in `examples/` (used by `backend/tests/test_examples.py`).
 
 Run the tests:
 
