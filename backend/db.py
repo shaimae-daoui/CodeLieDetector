@@ -1,6 +1,6 @@
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.schemas import ModuleResult
 
@@ -37,7 +37,7 @@ def init_db(path=DEFAULT_DB):
 
 
 def create_analysis(code, requirement="", path=DEFAULT_DB):
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     with closing(_connect(path)) as conn, conn:
         cur = conn.execute(
             "INSERT INTO analyses(code, requirement, status, created_at) VALUES (?,?,?,?)",

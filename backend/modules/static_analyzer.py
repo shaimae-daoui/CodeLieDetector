@@ -15,7 +15,7 @@ BANDIT_SEV = {"LOW": Severity.LOW, "MEDIUM": Severity.MEDIUM, "HIGH": Severity.H
 
 
 def _tool(args, cwd):
-    p = subprocess.run([sys.executable, "-m"] + args, capture_output=True, text=True,
+    p = subprocess.run([sys.executable, "-m"] + args, check=False, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", cwd=cwd, timeout=20)
     return json.loads(p.stdout or "[]")
 
@@ -58,3 +58,4 @@ def analyze_static(code):
                             evidences=evidences, metrics=metrics)
     except Exception as e:
         return ModuleResult(module="static", status=ModuleStatus.FAILED, error=str(e))
+

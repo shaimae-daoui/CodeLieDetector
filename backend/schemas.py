@@ -1,5 +1,4 @@
 from enum import Enum
-from typing import Optional
 
 from pydantic import BaseModel
 
@@ -25,14 +24,14 @@ class ModuleStatus(str, Enum):
 
 
 class Evidence(BaseModel):
-    line: Optional[int] = None
+    line: int | None = None
     type: str
     severity: Severity
-    input: Optional[str] = None
-    expected: Optional[str] = None
-    actual: Optional[str] = None
-    command: Optional[str] = None
-    fix: Optional[str] = None
+    input: str | None = None
+    expected: str | None = None
+    actual: str | None = None
+    command: str | None = None
+    fix: str | None = None
     status: EvidenceStatus = EvidenceStatus.OPEN
 
 
@@ -41,4 +40,4 @@ class ModuleResult(BaseModel):
     status: ModuleStatus
     evidences: list[Evidence] = []
     metrics: dict[str, float] = {}
-    error: Optional[str] = None
+    error: str | None = None
