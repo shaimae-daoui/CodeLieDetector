@@ -3,10 +3,17 @@ import "./App.css";
 
 const API = "http://127.0.0.1:8000";
 
+function parsePkgs(s) {
+  return Object.fromEntries(
+    s.split(",").map((x) => x.split("=").map((y) => y.trim())).filter((p) => p.length === 2 && p[0] && p[1])
+  );
+}
+
 export default function App() {
   const [code, setCode] = useState("");
   const [requirement, setRequirement] = useState("");
   const [testCode, setTestCode] = useState("");
+  const [pkgs, setPkgs] = useState("");
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -19,7 +26,7 @@ export default function App() {
       const r = await fetch(`${API}/analyses`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, requirement, test_code: testCode }),
+        body: JSON.stringify({ code, requirement, test_code: testCode, overrides: parsePkgs(pkgs) }),
       });
       const data = await r.json();
       if (!r.ok) {
@@ -43,6 +50,8 @@ export default function App() {
       <textarea rows={12} value={code} onChange={(e) => setCode(e.target.value)} />
       <label>Tests pytest / Hypothesis (importer le code avec : from solution import ...)</label>
       <textarea rows={8} value={testCode} onChange={(e) => setTestCode(e.target.value)} />
+      <label>Paquets ambigus (ex : cv2=opencv-python, yaml=pyyaml)</label>
+      <input value={pkgs} onChange={(e) => setPkgs(e.target.value)} />
       <button onClick={analyze} disabled={loading}>
         {loading ? "Analyse..." : "Lancer l'analyse"}
       </button>
@@ -52,7 +61,7 @@ export default function App() {
           <h2>{m.module} <small>({m.status})</small></h2>
           {m.error && <p className="error">{m.error}</p>}
           <p>{Object.entries(m.metrics).map(([k, v]) => `${k}: ${v.toFixed(1)}`).join(" | ")}</p>
-          {m.evidences.length === 0 ? <p>Aucun defaut detecte.</p> : (
+          {m.evidences.length === 0 ? (m.status === "OK" && <p>Aucun defaut detecte.</p>) : (
             <table>
               <thead>
                 <tr><th>Ligne</th><th>Type</th><th>Severite</th><th>Detail</th><th>Commande</th></tr>
@@ -62,7 +71,7 @@ export default function App() {
                   <tr key={i}>
                     <td>{e.line}</td><td>{e.type}</td>
                     <td className={e.severity}>{e.severity}</td>
-                    <td>{e.actual}</td><td><code>{e.command}</code></td>
+                    <td>{e.actual}</td><td>{e.command && <code>{e.command}</code>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -73,4 +82,6 @@ export default function App() {
     </div>
   );
 }
+
+
 
