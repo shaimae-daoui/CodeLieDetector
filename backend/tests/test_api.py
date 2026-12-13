@@ -40,3 +40,21 @@ def test_syntax_error_reports_line(client):
 
 def test_unknown_404(client):
     assert client.get("/analyses/999").status_code == 404
+
+def test_failing_tests_in_api(client):
+    code = "def add(a, b):\n    return a - b\n"
+    tests = "from solution import add\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+    r = client.post("/analyses", json={"code": code, "test_code": tests})
+    mod = [m for m in r.json()["results"] if m["module"] == "tests"][0]
+    assert mod["evidences"][0]["type"] == "test_failure"
+
+
+def test_module_failure_does_not_stop_others(client, monkeypatch):
+    def boom(*a):
+        raise RuntimeError("panne")
+    monkeypatch.setattr(main, "run_dynamic_tests", boom)
+    r = client.post("/analyses", json={"code": "import os\n", "test_code": "x"})
+    mods = {m["module"]: m for m in r.json()["results"]}
+    assert r.status_code == 201
+    assert mods["tests"]["status"] == "FAILED"
+    assert mods["static"]["status"] == "OK" and mods["static"]["evidences"]
