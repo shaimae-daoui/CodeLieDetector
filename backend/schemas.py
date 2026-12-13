@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 
 class Severity(str, Enum):
+    """Severite d'une preuve, de LOW a CRITICAL."""
     LOW = "LOW"
     MEDIUM = "MEDIUM"
     HIGH = "HIGH"
@@ -12,6 +13,7 @@ class Severity(str, Enum):
 
 
 class EvidenceStatus(str, Enum):
+    """Statut d'une preuve : OPEN, REPRODUCED, FIXED ou UNVERIFIED."""
     OPEN = "OPEN"
     REPRODUCED = "REPRODUCED"
     FIXED = "FIXED"
@@ -19,12 +21,14 @@ class EvidenceStatus(str, Enum):
 
 
 class ModuleStatus(str, Enum):
+    """Statut d'un module : OK, FAILED ou NOT_EVALUATED."""
     OK = "OK"
     FAILED = "FAILED"
     NOT_EVALUATED = "NOT_EVALUATED"
 
 
 class Evidence(BaseModel):
+    """Preuve reproductible d'un defaut : ligne, type, severite, entree, attendu, obtenu, commande, correctif, statut."""
     line: int | None = None
     type: str
     severity: Severity
@@ -37,6 +41,7 @@ class Evidence(BaseModel):
 
 
 class ModuleResult(BaseModel):
+    """Resultat d'un module : statut, preuves, metriques et erreur eventuelle."""
     module: str
     status: ModuleStatus
     evidences: list[Evidence] = []

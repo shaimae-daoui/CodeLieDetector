@@ -14,6 +14,7 @@ def _failing_input(out):
 
 
 def run_dynamic_tests(code, test_code):
+    """Execute les tests fournis dans la sandbox ; NOT_EVALUATED si aucun test, une preuve par echec (BF05, BF07)."""
     if not test_code.strip():
         return ModuleResult(module="tests", status=ModuleStatus.NOT_EVALUATED,
                             error="Aucun test fourni")

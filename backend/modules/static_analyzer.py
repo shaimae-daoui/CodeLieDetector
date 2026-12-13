@@ -22,6 +22,7 @@ def _tool(args, cwd):
 
 
 def analyze_static(code):
+    """Analyse le code (ast, radon, ruff, bandit) et retourne les preuves et les metriques McCabe et Halstead."""
     try:
         ast.parse(code)
     except SyntaxError as e:

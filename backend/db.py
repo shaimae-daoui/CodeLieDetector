@@ -33,11 +33,13 @@ def _connect(path):
 
 
 def init_db(path=DEFAULT_DB):
+    """Cree les tables SQLite si elles n'existent pas."""
     with closing(_connect(path)) as conn, conn:
         conn.executescript(SCHEMA)
 
 
 def create_analysis(code, requirement="", path=DEFAULT_DB):
+    """Enregistre une nouvelle analyse (statut CREATED) et retourne son identifiant."""
     now = datetime.now(UTC).isoformat()
     with closing(_connect(path)) as conn, conn:
         cur = conn.execute(
@@ -47,17 +49,20 @@ def create_analysis(code, requirement="", path=DEFAULT_DB):
 
 
 def set_status(analysis_id, status, path=DEFAULT_DB):
+    """Met a jour le statut d'une analyse (CREATED, RUNNING, DONE)."""
     with closing(_connect(path)) as conn, conn:
         conn.execute("UPDATE analyses SET status=? WHERE id=?", (status, analysis_id))
 
 
 def get_analysis(analysis_id, path=DEFAULT_DB):
+    """Retourne une analyse sous forme de dictionnaire, ou None si elle n'existe pas."""
     with closing(_connect(path)) as conn:
         row = conn.execute("SELECT * FROM analyses WHERE id=?", (analysis_id,)).fetchone()
         return dict(row) if row else None
 
 
 def save_module_result(analysis_id, result, path=DEFAULT_DB):
+    """Enregistre le resultat d'un module (JSON) pour une analyse."""
     with closing(_connect(path)) as conn, conn:
         conn.execute(
             "INSERT INTO module_results(analysis_id, module, status, data) VALUES (?,?,?,?)",
@@ -65,6 +70,7 @@ def save_module_result(analysis_id, result, path=DEFAULT_DB):
 
 
 def get_module_results(analysis_id, path=DEFAULT_DB):
+    """Retourne les resultats des modules d'une analyse, dans l'ordre d'enregistrement."""
     with closing(_connect(path)) as conn:
         rows = conn.execute(
             "SELECT data FROM module_results WHERE analysis_id=? ORDER BY id",

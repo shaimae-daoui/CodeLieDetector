@@ -11,6 +11,7 @@ TMPFS = "/tmp:size=64m"  # nosec B108
 
 @dataclass
 class SandboxResult:
+    """Resultat d'une execution : sortie standard, erreurs, code de sortie, depassement de delai."""
     stdout: str
     stderr: str
     exit_code: int
@@ -18,6 +19,7 @@ class SandboxResult:
 
 
 def run_in_sandbox(cmd, files, timeout_sec=30):
+    """Execute une commande avec des fichiers dans un conteneur Docker durci (30 s, 256 Mo, 64 processus, sans reseau)."""
     work = tempfile.mkdtemp(prefix="cld_")
     name = "cld_" + os.path.basename(work)
     try:

@@ -21,6 +21,7 @@ db.init_db(DB_PATH)
 
 
 class AnalysisIn(BaseModel):
+    """Corps de la requete d'analyse : code, exigence, tests et paquets choisis."""
     code: str
     requirement: str = ""
     test_code: str = ""
@@ -28,6 +29,7 @@ class AnalysisIn(BaseModel):
 
 
 def validate_input(code):
+    """Retourne un message d'erreur si l'entree est vide ou n'est pas du Python, sinon None (BF01)."""
     if not code.strip():
         return "Entree vide"
     try:
@@ -49,6 +51,7 @@ def _payload(analysis_id):
 
 @app.post("/analyses", status_code=201)
 def create_analysis(body: AnalysisIn):
+    """Valide l'entree, lance le pipeline et enregistre les resultats de chaque module."""
     err = validate_input(body.code)
     if err:
         raise HTTPException(status_code=422, detail=err)
@@ -63,17 +66,20 @@ def create_analysis(body: AnalysisIn):
 
 @app.get("/analyses/{analysis_id}")
 def get_analysis(analysis_id: int):
+    """Retourne une analyse et les resultats de ses modules."""
     return _payload(analysis_id)
 
 
 
 class RetestIn(BaseModel):
+    """Corps de la requete de re-test : code corrige et tests."""
     fixed_code: str
     test_code: str
 
 
 @app.post("/analyses/{analysis_id}/retest")
 def retest(analysis_id: int, body: RetestIn):
+    """Re-teste un correctif : il est valide seulement si les tests reussissent (BF09)."""
     if db.get_analysis(analysis_id, DB_PATH) is None:
         raise HTTPException(status_code=404, detail="Analyse introuvable")
     err = validate_input(body.fixed_code)
