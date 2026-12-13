@@ -50,3 +50,8 @@ def test_package_option_resolves_ambiguity(tmp_path):
 
 def test_bad_package_option_is_refused(tmp_path):
     assert main(["analyze", write(tmp_path, "import cv2\n"), "--package", "cv2"]) == 1
+
+
+def test_uppercase_extension_is_accepted(tmp_path):
+    path = write(tmp_path, "import os\n", "CODE.PY")
+    assert main(["analyze", path], exists=lambda n: True) == 0    

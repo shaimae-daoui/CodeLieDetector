@@ -73,7 +73,7 @@ def main(argv=None, exists=None):
     args = _build_parser().parse_args(argv)
     path = Path(args.file)
 
-    if path.suffix != ".py":
+    if path.suffix.lower() != ".py":
         print("Entrée refusée : le fichier n'est pas du Python (.py attendu).")
         return EXIT_REFUSED
     if not path.is_file():
