@@ -5,9 +5,8 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from backend.modules import dependencies as deps
-from backend.modules.parser import parse_code
-from backend.schemas import ModuleResult, ModuleStatus, Severity
+from backend.pipeline import run_pipeline
+from backend.schemas import Severity
 
 EXIT_OK = 0
 EXIT_REFUSED = 1       # entrée vide, introuvable ou non Python
@@ -15,25 +14,17 @@ EXIT_SYNTAX = 2        # erreur de syntaxe
 EXIT_CRITICAL = 3      # dépendance inexistante ou faille critique
 
 
-def analyze(code, overrides=None, exists=None):
-    """Lance le parseur puis, si possible, la vérification des dépendances."""
-    parsed = parse_code(code)
-    modules = []
-    if parsed.status == "ok":
-        kwargs = {} if exists is None else {"exists": exists}
-        modules.append(deps.check_dependencies(parsed.imports, overrides, **kwargs))
-    elif parsed.status == "syntax_error":
-        modules.append(ModuleResult(
-            module="dependencies", status=ModuleStatus.NOT_EVALUATED,
-            error="Erreur de syntaxe : modules dépendants non évalués"))
-    return parsed, modules
+def _read_python_file(path, label):
+    """Lit un fichier .py. Renvoie (texte, None) ou (None, message d'erreur)."""
+    if path.suffix.lower() != ".py":
+        return None, f"Entrée refusée : {label} n'est pas du Python (.py attendu)."
+    if not path.is_file():
+        return None, f"Entrée refusée : {label} introuvable ({path})."
+    return path.read_text(encoding="utf-8", errors="replace"), None
 
 
 def _print_report(path, parsed, modules):
     print(f"Fichier : {path}")
-    if parsed.status == "empty":
-        print("Entrée refusée : le fichier est vide.")
-        return
     if parsed.status == "syntax_error":
         where = f" à la ligne {parsed.error_line}" if parsed.error_line else ""
         print(f"Erreur de syntaxe{where} : {parsed.error_message}")
@@ -63,22 +54,32 @@ def _build_parser():
     sub = p.add_subparsers(dest="command", required=True)
     a = sub.add_parser("analyze", help="analyser un fichier Python")
     a.add_argument("file", help="fichier .py à analyser")
+    a.add_argument("--tests", metavar="FICHIER",
+                   help="fichier .py contenant les tests à exécuter dans la sandbox")
     a.add_argument("--package", action="append", default=[], metavar="IMPORT=PAQUET",
                    help="préciser un paquet ambigu, par exemple cv2=opencv-python")
     a.add_argument("--json", action="store_true", help="sortie au format JSON")
     return p
 
 
-def main(argv=None, exists=None):
+def main(argv=None):
     args = _build_parser().parse_args(argv)
     path = Path(args.file)
 
-    if path.suffix.lower() != ".py":
-        print("Entrée refusée : le fichier n'est pas du Python (.py attendu).")
+    code, error = _read_python_file(path, "le fichier")
+    if error:
+        print(error)
         return EXIT_REFUSED
-    if not path.is_file():
-        print(f"Entrée refusée : fichier introuvable ({path}).")
+    if not code.strip():
+        print("Entrée refusée : le fichier est vide.")
         return EXIT_REFUSED
+
+    test_code = ""
+    if args.tests:
+        test_code, error = _read_python_file(Path(args.tests), "le fichier de tests")
+        if error:
+            print(error)
+            return EXIT_REFUSED
 
     overrides = {}
     for item in args.package:
@@ -88,8 +89,7 @@ def main(argv=None, exists=None):
             return EXIT_REFUSED
         overrides[name] = package
 
-    code = path.read_text(encoding="utf-8", errors="replace")
-    parsed, modules = analyze(code, overrides, exists)
+    parsed, modules = run_pipeline(code, test_code, overrides)
 
     if args.json:
         print(json.dumps({"parser": asdict(parsed),
@@ -98,8 +98,6 @@ def main(argv=None, exists=None):
     else:
         _print_report(path, parsed, modules)
 
-    if parsed.status == "empty":
-        return EXIT_REFUSED
     if parsed.status == "syntax_error":
         return EXIT_SYNTAX
     if any(e.severity == Severity.CRITICAL for m in modules for e in m.evidences):
