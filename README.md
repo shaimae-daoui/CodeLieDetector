@@ -1,8 +1,8 @@
-﻿# CodeLieDetector
+# CodeLieDetector
 
 **Evidence-Based Trust Assessment of AI-Generated Code**
 
-University Abdelmalek EssaÃ¢di, Faculty of Sciences of TÃ©touan
+University Abdelmalek Essaâdi, Faculty of Sciences of Tétouan
 MQL / M2I-S3, academic year 2026-2027
 
 ## Team
