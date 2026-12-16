@@ -106,3 +106,9 @@ def test_retest_requires_tests_and_known_analysis(client):
     aid = client.post("/analyses", json={"code": BAD_FIX}).json()["id"]
     assert client.post(f"/analyses/{aid}/retest", json={"fixed_code": GOOD_FIX, "test_code": " "}).status_code == 422
     assert client.post("/analyses/999/retest", json={"fixed_code": GOOD_FIX, "test_code": TESTS}).status_code == 404
+
+
+def test_retest_rejects_empty_fixed_code(client):
+    aid = client.post("/analyses", json={"code": "x = 1\n"}).json()["id"]
+    r = client.post(f"/analyses/{aid}/retest", json={"fixed_code": "  ", "test_code": "x"})
+    assert r.status_code == 422

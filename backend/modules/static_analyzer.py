@@ -51,8 +51,7 @@ def analyze_static(code):
                 evidences.append(Evidence(line=r["location"]["row"], type="ruff:" + r["code"],
                                           severity=sev, actual=r["message"],
                                           command="ruff check a.py"))
-            for r in _tool(["bandit", "-f", "json", "-q", "a.py"], d).get("results", []) \
-                    if False else (_tool(["bandit", "-f", "json", "-q", "a.py"], d) or {}).get("results", []):
+            for r in (_tool(["bandit", "-f", "json", "-q", "a.py"], d) or {}).get("results", []):
                 evidences.append(Evidence(line=r["line_number"], type="bandit:" + r["test_id"],
                                           severity=BANDIT_SEV.get(r["issue_severity"], Severity.LOW),
                                           actual=r["issue_text"], command="bandit a.py"))
