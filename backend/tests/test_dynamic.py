@@ -30,3 +30,10 @@ def test_failing():
 def test_hypothesis_input_kept():
     r = run_dynamic_tests(CRASH, PROP)
     assert r.evidences[0].input is not None
+
+
+def test_reproducible_failing_input():
+    a = run_dynamic_tests(CRASH, PROP)
+    b = run_dynamic_tests(CRASH, PROP)
+    assert a.evidences[0].input == b.evidences[0].input
+    assert "--hypothesis-seed=0" in a.evidences[0].command

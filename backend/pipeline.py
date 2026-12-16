@@ -1,3 +1,4 @@
+"""Point d entree commun de l analyse, partage par l API, la CLI et l interface web (BF10)."""
 from backend.modules.dependencies import check_dependencies
 from backend.modules.dynamic_tests import run_dynamic_tests
 from backend.modules.parser import parse_code
@@ -28,3 +29,4 @@ def run_pipeline(code, test_code="", overrides=None):
         results.append(_safe("dependencies", check_dependencies, parsed.imports, overrides or {}))
         results.append(_safe("tests", run_dynamic_tests, code, test_code))
     return parsed, results
+

@@ -1,8 +1,8 @@
-# CodeLieDetector
+﻿# CodeLieDetector
 
 **Evidence-Based Trust Assessment of AI-Generated Code**
 
-University Abdelmalek Essaâdi, Faculty of Sciences of Tétouan
+University Abdelmalek EssaÃ¢di, Faculty of Sciences of TÃ©touan
 MQL / M2I-S3, academic year 2026-2027
 
 ## Team
@@ -82,13 +82,11 @@ Docker alone is not complete isolation for untrusted code. Run the sandbox on a 
 
 ## Project structure
 
-```
-CodeLieDetector/
-├── docs/     specification, UML, PERT/Gantt, reports
-├── src/      source code
-└── tests/    unit, integration and system tests
-```
-
+    CodeLieDetector/
+      backend/    FastAPI API, common pipeline, analysis modules, SQLite storage, tests
+      frontend/   React web interface (Vite)
+      sandbox/    Dockerfile of the hardened sandbox image
+      docs/       specification, UML, PERT/Gantt, reports
 ## Planning
 
 | Deadline | Deliverables |
@@ -102,8 +100,40 @@ CodeLieDetector/
 
 ## Getting started
 
-Setup instructions will be added once the first modules are implemented.
+Prerequisites: Python 3.13, Docker, Node.js 24.
+
+Install:
+
+    python -m venv .venv
+    .venv\Scripts\activate
+    pip install -r requirements.txt
+    docker build -t cld-sandbox sandbox
+
+Run the API (interactive documentation at http://127.0.0.1:8000/docs):
+
+    uvicorn backend.main:app --reload
+
+Run the web interface (http://localhost:5173):
+
+    cd frontend
+    npm install
+    npm run dev
+
+Examples of AI-style code with one defect each are in `examples/` (used by `backend/tests/test_examples.py`).
+
+Run the tests:
+
+    pytest backend/tests -q
+
+API endpoints:
+
+| Method | Route | Role |
+|--------|-------|------|
+| POST | /analyses | Submit code, tests and package choices; runs the analysis |
+| GET | /analyses/{id} | Read the stored results of an analysis |
+| POST | /analyses/{id}/retest | Re-test a fix; validated only if the tests pass |
 
 ## Status
 
-In progress. Responsibility division between the team members is still to be confirmed.
+Implemented: hardened sandbox, syntax and static analysis, dependency check, tests with Pytest and Hypothesis, SQLite storage, FastAPI API, React interface, re-test of a fix.
+In progress: Trust Score and Verification Coverage, mutation testing, PDF export, command-line interface.
