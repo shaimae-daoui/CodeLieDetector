@@ -111,8 +111,7 @@ def _num(x, digits=1):
 class _Doc:
     """Mise en page minimale : texte, titres, listes, tableaux et sauts de page."""
 
-    FONT_NAMES = {"n": "F1", "b": "F2", "m": "F3"}
-
+    FONT_NAMES = {"n": "F1", "b": "F2", "m": "F3"}  # noqa: RUF012
     def __init__(self):
         self.pages = []
         self.y = 0
@@ -303,11 +302,11 @@ def _evidences(doc, results):
 def _limits(doc, score, results):
     doc.heading("5. Limites")
     for text in (
-        "Le Trust Score ne mesure que les critères évalués ; la Verification Coverage indique "
-        "la part réellement vérifiée. Un critère non évalué n'est jamais compté comme un zéro.",
+        ("Le Trust Score ne mesure que les critères évalués ; la Verification Coverage indique "
+        "la part réellement vérifiée. Un critère non évalué n'est jamais compté comme un zéro."),
         "Les poids (35, 20, 20, 15, 10) et les seuils sont des hypothèses de travail.",
-        "Les résultats dépendent des tests fournis : sans exigence ni propriétés, la logique "
-        "métier ne peut pas être vérifiée.",
+        ("Les résultats dépendent des tests fournis : sans exigence ni propriétés, la logique "
+        "métier ne peut pas être vérifiée."),
         "L'existence d'un paquet sur PyPI ne prouve ni sa sécurité ni son authenticité.",
         "Docker seul n'est pas une isolation complète pour du code non fiable.",
         "L'outil évalue la fiabilité du code, pas son auteur (IA ou humain).",

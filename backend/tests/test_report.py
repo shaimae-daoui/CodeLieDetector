@@ -8,9 +8,9 @@ from backend.scoring import compute_score
 
 
 def _ev(type_="NONEXISTENT_DEPENDENCY", severity=Severity.CRITICAL, **kw):
-    base = dict(line=None, type=type_, severity=severity, input="import fakepkg",
-                expected="Le paquet existe sur PyPI", actual="Introuvable",
-                command="pip index versions fakepkg", fix="Supprimer la dépendance")
+    base = {"line": None, "type": type_, "severity": severity, "input": "import fakepkg",
+                "expected": "Le paquet existe sur PyPI", "actual": "Introuvable",
+                "command": "pip index versions fakepkg", "fix": "Supprimer la dépendance"}
     base.update(kw)
     return Evidence(**base)
 
