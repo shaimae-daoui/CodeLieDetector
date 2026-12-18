@@ -23,29 +23,76 @@ def _read_python_file(path, label):
     return path.read_text(encoding="utf-8", errors="replace"), None
 
 
-def _print_report(path, parsed, modules):
-    print(f"Fichier : {path}")
+def _load_inputs(args):
+    """Lit le code et les tests. Renvoie (code, test_code, message d'erreur)."""
+    code, error = _read_python_file(Path(args.file), "le fichier")
+    if error:
+        return None, None, error
+    if not code.strip():
+        return None, None, "Entrée refusée : le fichier est vide."
+    test_code = ""
+    if args.tests:
+        test_code, error = _read_python_file(Path(args.tests), "le fichier de tests")
+        if error:
+            return None, None, error
+    return code, test_code, None
+
+
+def _parse_overrides(items):
+    """Transforme les options IMPORT=PAQUET. Renvoie (dict, message d'erreur)."""
+    overrides = {}
+    for item in items:
+        name, _, package = item.partition("=")
+        if not name or not package:
+            return None, f"Option --package invalide : « {item} » (format IMPORT=PAQUET)."
+        overrides[name] = package
+    return overrides, None
+
+
+def _print_parsed(parsed):
+    """Affiche le résultat de l'analyse syntaxique."""
     if parsed.status == "syntax_error":
         where = f" à la ligne {parsed.error_line}" if parsed.error_line else ""
         print(f"Erreur de syntaxe{where} : {parsed.error_message}")
-    else:
-        print(f"Imports : {', '.join(parsed.imports) or 'aucun'}")
-        print(f"Fonctions : {', '.join(parsed.functions) or 'aucune'}")
-        print(f"Classes : {', '.join(parsed.classes) or 'aucune'}")
+        return
+    print(f"Imports : {', '.join(parsed.imports) or 'aucun'}")
+    print(f"Fonctions : {', '.join(parsed.functions) or 'aucune'}")
+    print(f"Classes : {', '.join(parsed.classes) or 'aucune'}")
+
+
+def _print_evidence(e):
+    """Affiche une preuve avec ses champs renseignés."""
+    print(f"  [{e.severity.value}] {e.type} - {e.input}")
+    fields = (("Attendu", e.expected), ("Obtenu", e.actual),
+              ("Reproduire", e.command), ("Correctif", e.fix))
+    for label, value in fields:
+        if value:
+            print(f"    {label:<11}: {value}")
+
+
+def _print_module(m):
+    """Affiche le résultat d'un module et ses preuves."""
+    print(f"\nModule {m.module} : {m.status.value}")
+    if m.error:
+        print(f"  {m.error}")
+    for e in m.evidences:
+        _print_evidence(e)
+
+
+def _print_report(path, parsed, modules):
+    print(f"Fichier : {path}")
+    _print_parsed(parsed)
     for m in modules:
-        print(f"\nModule {m.module} : {m.status.value}")
-        if m.error:
-            print(f"  {m.error}")
-        for e in m.evidences:
-            print(f"  [{e.severity.value}] {e.type} - {e.input}")
-            if e.expected:
-                print(f"    Attendu    : {e.expected}")
-            if e.actual:
-                print(f"    Obtenu     : {e.actual}")
-            if e.command:
-                print(f"    Reproduire : {e.command}")
-            if e.fix:
-                print(f"    Correctif  : {e.fix}")
+        _print_module(m)
+
+
+def _exit_code(parsed, modules):
+    """Code de sortie : 2 erreur de syntaxe, 3 preuve critique, 0 sinon."""
+    if parsed.status == "syntax_error":
+        return EXIT_SYNTAX
+    if any(e.severity == Severity.CRITICAL for m in modules for e in m.evidences):
+        return EXIT_CRITICAL
+    return EXIT_OK
 
 
 def _build_parser():
@@ -64,30 +111,15 @@ def _build_parser():
 
 def main(argv=None):
     args = _build_parser().parse_args(argv)
-    path = Path(args.file)
 
-    code, error = _read_python_file(path, "le fichier")
+    code, test_code, error = _load_inputs(args)
     if error:
         print(error)
         return EXIT_REFUSED
-    if not code.strip():
-        print("Entrée refusée : le fichier est vide.")
+    overrides, error = _parse_overrides(args.package)
+    if error:
+        print(error)
         return EXIT_REFUSED
-
-    test_code = ""
-    if args.tests:
-        test_code, error = _read_python_file(Path(args.tests), "le fichier de tests")
-        if error:
-            print(error)
-            return EXIT_REFUSED
-
-    overrides = {}
-    for item in args.package:
-        name, _, package = item.partition("=")
-        if not name or not package:
-            print(f"Option --package invalide : « {item} » (format IMPORT=PAQUET).")
-            return EXIT_REFUSED
-        overrides[name] = package
 
     parsed, modules = run_pipeline(code, test_code, overrides)
 
@@ -96,13 +128,8 @@ def main(argv=None):
                           "modules": [m.model_dump(mode="json") for m in modules]},
                          indent=2, ensure_ascii=False))
     else:
-        _print_report(path, parsed, modules)
-
-    if parsed.status == "syntax_error":
-        return EXIT_SYNTAX
-    if any(e.severity == Severity.CRITICAL for m in modules for e in m.evidences):
-        return EXIT_CRITICAL
-    return EXIT_OK
+        _print_report(Path(args.file), parsed, modules)
+    return _exit_code(parsed, modules)
 
 
 if __name__ == "__main__":

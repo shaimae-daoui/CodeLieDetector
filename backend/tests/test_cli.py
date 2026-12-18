@@ -1,4 +1,6 @@
 import json
+import runpy
+import sys
 
 import pytest
 
@@ -105,3 +107,54 @@ def test_non_python_tests_file_is_refused(tmp_path):
 
 def test_bad_package_option_is_refused(tmp_path):
     assert main(["analyze", write(tmp_path, "import cv2\n"), "--package", "cv2"]) == 1
+
+
+def test_package_option_without_import_name_is_refused(tmp_path):
+    assert main(["analyze", write(tmp_path, "import cv2\n"), "--package", "=pkg"]) == 1
+
+
+def test_text_report_lists_parser_results(tmp_path, capsys):
+    code = main(["analyze", write(tmp_path, "import os\ndef f(): pass\nclass A: pass\n")])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "Imports : os" in out
+    assert "Fonctions : f" in out
+    assert "Classes : A" in out
+
+
+def test_text_report_shows_every_evidence_field(tmp_path, capsys, monkeypatch):
+    evidence = Evidence(
+        type="NONEXISTENT_DEPENDENCY", severity=Severity.CRITICAL,
+        input="import fakepkg", expected="Le paquet existe",
+        actual="Le paquet est introuvable", command="pip index versions fakepkg",
+        fix="Supprimer cette dépendance")
+    result = ModuleResult(module="dependencies", status=ModuleStatus.OK,
+                          evidences=[evidence])
+    monkeypatch.setattr(pipeline, "check_dependencies",
+                        lambda imports, overrides=None: result)
+    code = main(["analyze", write(tmp_path, "import fakepkg\n")])
+    out = capsys.readouterr().out
+    assert code == 3
+    assert "[CRITICAL] NONEXISTENT_DEPENDENCY - import fakepkg" in out
+    assert "Attendu    : Le paquet existe" in out
+    assert "Obtenu     : Le paquet est introuvable" in out
+    assert "Reproduire : pip index versions fakepkg" in out
+    assert "Correctif  : Supprimer cette dépendance" in out
+
+
+def test_text_report_shows_module_error(tmp_path, capsys, monkeypatch):
+    failed = ModuleResult(module="static", status=ModuleStatus.FAILED, error="panne")
+    monkeypatch.setattr(pipeline, "analyze_static", lambda code: failed)
+    main(["analyze", write(tmp_path, "x = 1\n")])
+    out = capsys.readouterr().out
+    assert "Module static : FAILED" in out
+    assert "  panne" in out
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_module_can_be_run_as_a_script(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv",
+                        ["codeliedetector", "analyze", write(tmp_path, "x = 1\n")])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_module("backend.cli", run_name="__main__")
+    assert exc.value.code == 0
