@@ -223,3 +223,25 @@ def test_a_missing_criterion_never_counts_as_zero(results):
 @given(random_results())
 def test_score_does_not_depend_on_module_order(results):
     assert compute_score(results) == compute_score(list(reversed(results)))
+
+
+def test_failed_module_error_message_is_explained():
+    tests = ModuleResult(module="tests", status=ModuleStatus.FAILED, error="délai dépassé")
+    c = by_name(compute_score([good_static(), good_deps(), tests]))["exactitude"]
+    assert not c.evaluated
+    assert "délai dépassé" in c.detail
+
+
+def test_moderate_complexity_lowers_maintainability_gradually():
+    moderate = module("static", mccabe_max=15, halstead_volume=100)
+    simple = by_name(compute_score([good_static()]))["maintenabilite"].score
+    c = by_name(compute_score([moderate]))["maintenabilite"].score
+    very_complex = by_name(compute_score([module("static", mccabe_max=30, halstead_volume=100)]))["maintenabilite"].score
+    assert very_complex < c < simple
+
+
+def test_mutation_percent_is_used_when_counts_are_missing():
+    c = by_name(compute_score([module("mutation", mutation_score=60.0)]))["testabilite"]
+    assert c.evaluated
+    assert c.score == 60.0
+    assert "60" in c.detail
