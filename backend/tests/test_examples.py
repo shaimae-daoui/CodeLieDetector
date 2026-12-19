@@ -30,3 +30,13 @@ def test_fake_dependency_is_critical(monkeypatch):
                             imports, overrides, exists=lambda n: False))
     ev = _run("fake_dependency.py")["dependencies"].evidences
     assert ev[0].type == "NONEXISTENT_DEPENDENCY" and ev[0].severity == "CRITICAL"
+
+
+def test_critical_bandit_caps_score():
+    from backend.scoring import compute_score
+    code = "import os\n\ndef run(cmd):\n    os.system(cmd)\n    return 1\n"
+    tests = "from solution import run\n\ndef test_run():\n    assert run('true') == 1\n"
+    _, res = run_pipeline(code, tests)
+    s = compute_score(res)
+    assert s.capped and s.cap_reason == "faille critique"
+    assert s.trust_score == 30.0
