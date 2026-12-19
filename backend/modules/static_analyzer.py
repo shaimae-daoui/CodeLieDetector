@@ -34,7 +34,7 @@ def analyze_static(code):
     try:
         blocks = cc_visit(code)
         metrics["mccabe_max"] = float(max((b.complexity for b in blocks), default=0))
-        metrics["halstead_volume"] = float(h_visit(code).total.volume)
+        metrics["halstead_volume"] = round(float(h_visit(code).total.volume), 1)
         for b in blocks:
             if b.complexity > MCCABE_LIMIT:
                 evidences.append(Evidence(line=b.lineno, type="radon:complexity",

@@ -112,3 +112,49 @@ def test_retest_rejects_empty_fixed_code(client):
     aid = client.post("/analyses", json={"code": "x = 1\n"}).json()["id"]
     r = client.post(f"/analyses/{aid}/retest", json={"fixed_code": "  ", "test_code": "x"})
     assert r.status_code == 422
+
+
+def test_payload_contains_score(client):
+    s = client.post("/analyses", json={"code": "import os\n"}).json()["score"]
+    assert s["insufficient_evidence"] is True and s["trust_score"] is None
+    assert len(s["criteria"]) == 5
+
+
+def test_score_with_failing_tests(client):
+    code = "def add(a, b):\n    return a - b\n"
+    tests = "from solution import add\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+    s = client.post("/analyses", json={"code": code, "test_code": tests}).json()["score"]
+    assert s["trust_score"] == 50.0 and s["coverage"] == 70.0
+
+
+def test_mutation_only_on_request(client, monkeypatch):
+    calls = []
+
+    def fake(code, tests):
+        calls.append(1)
+        return ModuleResult(module="mutation", status=ModuleStatus.OK,
+                            metrics={"mutants_total": 4.0, "mutants_killed": 4.0})
+
+    monkeypatch.setattr(pipeline, "run_mutation", fake)
+    client.post("/analyses", json={"code": "x = 1\n"})
+    assert calls == []
+    r = client.post("/analyses", json={"code": "x = 1\n", "with_mutation": True})
+    assert calls == [1]
+    assert "mutation" in [m["module"] for m in r.json()["results"]]
+
+
+def test_report_pdf(client):
+    aid = client.post("/analyses", json={"code": "import os\n", "requirement": "x"}).json()["id"]
+    r = client.get(f"/analyses/{aid}/report.pdf")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert r.content.startswith(b"%PDF")
+    assert client.get("/analyses/999/report.pdf").status_code == 404
+
+
+def test_retest_does_not_change_score(client):
+    code = "def add(a, b):\n    return a - b\n"
+    tests = "from solution import add\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+    created = client.post("/analyses", json={"code": code, "test_code": tests}).json()
+    fixed = "def add(a, b):\n    return a + b\n"
+    client.post(f"/analyses/{created['id']}/retest", json={"fixed_code": fixed, "test_code": tests})
+    assert client.get(f"/analyses/{created['id']}").json()["score"] == created["score"]
