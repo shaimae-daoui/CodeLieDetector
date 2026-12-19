@@ -245,3 +245,51 @@ def test_mutation_percent_is_used_when_counts_are_missing():
     assert c.evaluated
     assert c.score == 60.0
     assert "60" in c.detail
+
+
+def syntax_error_static():
+    """Module static tel que le produit A : OK, mais arrêté sur une erreur de syntaxe."""
+    return ModuleResult(module="static", status=ModuleStatus.OK, evidences=[
+        Evidence(type="syntax_error", severity=Severity.HIGH, input="def f(:")])
+
+
+def not_evaluated(name):
+    return ModuleResult(module=name, status=ModuleStatus.NOT_EVALUATED, error="Erreur de syntaxe ligne 1")
+
+
+def test_syntax_error_leaves_integrity_unverified():
+    results = [syntax_error_static(), not_evaluated("dependencies"), not_evaluated("tests")]
+    score = compute_score(results)
+    integrite = by_name(score)["integrite"]
+    assert not integrite.evaluated
+    assert integrite.verified == 0
+    assert "erreur de syntaxe" in integrite.detail
+    assert score.coverage == 0
+    assert score.insufficient_evidence
+
+
+def test_syntax_error_gives_a_clear_maintainability_message():
+    results = [syntax_error_static(), not_evaluated("dependencies"), not_evaluated("tests")]
+    maintenabilite = by_name(compute_score(results))["maintenabilite"]
+    assert not maintenabilite.evaluated
+    assert "code non analysable (erreur de syntaxe)" in maintenabilite.detail
+    assert "McCabe" not in maintenabilite.detail
+
+
+def test_static_without_syntax_error_still_counts_for_integrity():
+    results = [good_static(), good_deps()]
+    integrite = by_name(compute_score(results))["integrite"]
+    assert integrite.evaluated
+    assert integrite.verified == 1.0
+
+
+def test_mutation_not_requested_is_said_plainly():
+    testabilite = by_name(compute_score([good_static(), good_deps()]))["testabilite"]
+    assert not testabilite.evaluated
+    assert testabilite.detail == "non évalué : mutation non demandée"
+
+
+def test_failed_mutation_keeps_its_own_message():
+    mutation = ModuleResult(module="mutation", status=ModuleStatus.FAILED, error="délai dépassé")
+    testabilite = by_name(compute_score([mutation]))["testabilite"]
+    assert "délai dépassé" in testabilite.detail
