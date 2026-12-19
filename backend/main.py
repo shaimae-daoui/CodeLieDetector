@@ -2,14 +2,16 @@
 import ast
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend import db
 from backend.modules.dynamic_tests import run_dynamic_tests
 from backend.pipeline import run_pipeline
+from backend.report import generate_report
 from backend.schemas import ModuleStatus
+from backend.scoring import compute_score
 
 DB_PATH = os.environ.get("CLD_DB", db.DEFAULT_DB)
 PY_HINTS = ("def ", "class ", "import ", "=", "return", "print(", "for ", "if ")
@@ -26,6 +28,7 @@ class AnalysisIn(BaseModel):
     requirement: str = ""
     test_code: str = ""
     overrides: dict[str, str] = {}
+    with_mutation: bool = False
 
 
 def validate_input(code):
@@ -45,8 +48,10 @@ def _payload(analysis_id):
     if a is None:
         raise HTTPException(status_code=404, detail="Analyse introuvable")
     results = db.get_module_results(analysis_id, DB_PATH)
+    scored = [r for r in results if r.module != "retest"]
     return {"id": a["id"], "status": a["status"],
-            "results": [r.model_dump(mode="json") for r in results]}
+            "results": [r.model_dump(mode="json") for r in results],
+            "score": compute_score(scored).model_dump(mode="json")}
 
 
 @app.post("/analyses", status_code=201)
@@ -57,7 +62,7 @@ def create_analysis(body: AnalysisIn):
         raise HTTPException(status_code=422, detail=err)
     aid = db.create_analysis(body.code, body.requirement, DB_PATH)
     db.set_status(aid, "RUNNING", DB_PATH)
-    _, results = run_pipeline(body.code, body.test_code, body.overrides)
+    _, results = run_pipeline(body.code, body.test_code, body.overrides, body.with_mutation)
     for r in results:
         db.save_module_result(aid, r, DB_PATH)
     db.set_status(aid, "DONE", DB_PATH)
@@ -93,3 +98,15 @@ def retest(analysis_id: int, body: RetestIn):
     db.save_module_result(analysis_id, res, DB_PATH)
     return {"validated": validated, "result": res.model_dump(mode="json")}
 
+
+
+@app.get("/analyses/{analysis_id}/report.pdf")
+def get_report(analysis_id: int):
+    """Telecharge le rapport PDF d'une analyse (BF11)."""
+    a = db.get_analysis(analysis_id, DB_PATH)
+    if a is None:
+        raise HTTPException(status_code=404, detail="Analyse introuvable")
+    results = [r for r in db.get_module_results(analysis_id, DB_PATH) if r.module != "retest"]
+    pdf = generate_report(results, compute_score(results), a["code"], a["requirement"])
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="rapport_{analysis_id}.pdf"'})
