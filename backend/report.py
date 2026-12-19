@@ -47,6 +47,7 @@ _WIDTHS_B = (
 
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 MAX_CODE_LINES = 150
+MAX_CELL_CHARS = 600   # une cellule plus longue est tronquée : une ligne ne doit pas dépasser une page
 
 
 def _val(x):
@@ -57,6 +58,23 @@ def _clean(text):
     """Texte sûr pour la police : tabulations remplacées, caractères de contrôle retirés."""
     text = str(text).replace("\t", "    ").replace("\r", "")
     return "".join(c for c in text if c == "\n" or ord(c) >= 32)
+
+
+def _shorten(text):
+    """Tronque un texte de cellule trop long, en le signalant par des points de suspension."""
+    text = str(text)
+    if len(text) <= MAX_CELL_CHARS:
+        return text
+    return text[:MAX_CELL_CHARS - 1].rstrip() + "…"
+
+
+def _date_text(generated_at):
+    """Date affichée : chaîne déjà formatée, ou objet date formaté en jj/mm/aaaa."""
+    if generated_at is None:
+        generated_at = date.today()
+    if hasattr(generated_at, "strftime"):
+        return generated_at.strftime("%d/%m/%Y")
+    return str(generated_at)
 
 
 def _escape(text):
@@ -112,6 +130,7 @@ class _Doc:
     """Mise en page minimale : texte, titres, listes, tableaux et sauts de page."""
 
     FONT_NAMES = {"n": "F1", "b": "F2", "m": "F3"}  # noqa: RUF012
+
     def __init__(self):
         self.pages = []
         self.y = 0
@@ -178,7 +197,7 @@ class _Doc:
     def _table_row(self, cells, widths, header, repeat=None):
         size, leading, pad = 9, 11.5, 4
         font = "b" if header else "n"
-        wrapped = [_wrap(c, font, size, w - 2 * pad) for c, w in zip(cells, widths)]
+        wrapped = [_wrap(_shorten(c), font, size, w - 2 * pad) for c, w in zip(cells, widths)]
         height = max(len(w) for w in wrapped) * leading + 2 * pad
         if self.ensure(height) and repeat:
             self._table_row(repeat[0], repeat[1], header=True)
@@ -310,6 +329,9 @@ def _limits(doc, score, results):
         "L'existence d'un paquet sur PyPI ne prouve ni sa sécurité ni son authenticité.",
         "Docker seul n'est pas une isolation complète pour du code non fiable.",
         "L'outil évalue la fiabilité du code, pas son auteur (IA ou humain).",
+        ("Dans ce PDF, les caractères hors de l'alphabet latin étendu (emoji, alphabets non "
+        "latins) sont remplacés par un point d'interrogation, et un texte de plus de "
+        f"{MAX_CELL_CHARS} caractères dans un tableau est tronqué."),
     ):
         doc.bullet(text)
     for c in score.criteria:
@@ -338,13 +360,14 @@ def generate_report(results, score, code="", requirement="", generated_at=None):
 
     `results` est la liste des `ModuleResult`, `score` le `ScoreResult` de
     `compute_score`. `code` et `requirement` sont ajoutés en annexe s'ils sont
-    fournis. `generated_at` fixe la date affichée (par défaut, aujourd'hui).
+    fournis. `generated_at` fixe la date affichée : une chaîne déjà formatée (par exemple
+    "17/12/2026") ou un objet date, affiché en jj/mm/aaaa ; par défaut, aujourd'hui.
     """
     doc = _Doc()
     doc.lines(["Rapport d'analyse CodeLieDetector"], "b", 20, color=NAVY)
     doc.y -= 4
     doc.paragraph("Évaluation de la fiabilité d'un code Python à partir de preuves reproductibles. "
-                  f"Généré le {generated_at or date.today().strftime('%d/%m/%Y')}.", color=GREY)
+                  f"Généré le {_date_text(generated_at)}.", color=GREY)
     _summary(doc, score)
     _criteria(doc, score)
     _modules(doc, results)
