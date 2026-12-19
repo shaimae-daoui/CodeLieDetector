@@ -1,6 +1,7 @@
 """Tests du générateur de rapport PDF (BF11)."""
 import re
 import zlib
+from datetime import date
 
 from backend.report import generate_report
 from backend.schemas import Evidence, ModuleResult, ModuleStatus, Severity
@@ -149,3 +150,26 @@ def test_report_is_deterministic_for_a_fixed_date():
     a = generate_report(results, score, generated_at="17/12/2026")
     b = generate_report(results, score, generated_at="17/12/2026")
     assert a == b
+
+
+def test_very_long_table_cell_is_truncated_and_stays_on_few_pages():
+    results = _full_results()
+    results.append(ModuleResult(module="mutation", status=ModuleStatus.FAILED, error="x" * 5000))
+    pdf = generate_report(results, compute_score(results))
+    text = _text(pdf)
+    assert _pages(pdf) <= 4
+    assert "x" * 5000 not in text
+    assert "…" in text
+
+
+def test_generated_at_accepts_a_string_or_a_date():
+    results = _full_results()
+    score = compute_score(results)
+    assert "17/12/2026" in _text(generate_report(results, score, generated_at="17/12/2026"))
+    assert "05/01/2027" in _text(generate_report(results, score, generated_at=date(2027, 1, 5)))
+
+
+def test_limits_mention_the_pdf_character_limit():
+    results = _full_results()
+    text = _text(generate_report(results, compute_score(results)))
+    assert "point d'interrogation" in text
