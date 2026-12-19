@@ -15,6 +15,14 @@ MCCABE_LIMIT = 10
 BANDIT_SEV = {"LOW": Severity.LOW, "MEDIUM": Severity.MEDIUM, "HIGH": Severity.HIGH}
 
 
+def _bandit_severity(result):
+    """Severite d'une alerte bandit : HIGH avec une confiance HIGH devient CRITICAL (plafond du score)."""
+    severity = BANDIT_SEV.get(result.get("issue_severity"), Severity.LOW)
+    if severity == Severity.HIGH and result.get("issue_confidence") == "HIGH":
+        return Severity.CRITICAL
+    return severity
+
+
 def _tool(args, cwd):
     p = subprocess.run([sys.executable, "-m"] + args, check=False, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", cwd=cwd, timeout=20)
@@ -53,7 +61,7 @@ def analyze_static(code):
                                           command="ruff check a.py"))
             for r in (_tool(["bandit", "-f", "json", "-q", "a.py"], d) or {}).get("results", []):
                 evidences.append(Evidence(line=r["line_number"], type="bandit:" + r["test_id"],
-                                          severity=BANDIT_SEV.get(r["issue_severity"], Severity.LOW),
+                                          severity=_bandit_severity(r),
                                           actual=r["issue_text"], command="bandit a.py"))
         return ModuleResult(module="static", status=ModuleStatus.OK,
                             evidences=evidences, metrics=metrics)

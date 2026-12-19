@@ -32,3 +32,13 @@ def test_perf_300_lines():
     t = time.time()
     analyze_static(code)
     assert time.time() - t < 10
+
+
+def test_bandit_high_high_is_critical():
+    from backend.modules.static_analyzer import _bandit_severity
+    from backend.schemas import Severity
+    assert _bandit_severity({"issue_severity": "HIGH", "issue_confidence": "HIGH"}) == Severity.CRITICAL
+    assert _bandit_severity({"issue_severity": "HIGH", "issue_confidence": "MEDIUM"}) == Severity.HIGH
+    assert _bandit_severity({"issue_severity": "MEDIUM", "issue_confidence": "HIGH"}) == Severity.MEDIUM
+    assert _bandit_severity({"issue_severity": "LOW", "issue_confidence": "HIGH"}) == Severity.LOW
+    assert _bandit_severity({}) == Severity.LOW
