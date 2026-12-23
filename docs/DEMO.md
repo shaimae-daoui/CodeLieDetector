@@ -1,6 +1,6 @@
 # Scénarios de démonstration
 
-Résultats relevés le 19/12/2026 sur le code qui réunit les PR #20 et #21 (score, PDF, mutation à la demande, faille critique).
+Résultats relevés le 23/12/2026 sur le code qui réunit les PR #17 à #21 (score dans la CLI et l'API, PDF, mutation à la demande, faille critique, correctif de l'Intégrité).
 
 ## Préparation
 
@@ -21,7 +21,7 @@ Résultats relevés le 19/12/2026 sur le code qui réunit les PR #20 et #21 (sco
 | 6 | Faille critique (`os.system`) | 30,0 | 70 % | plafond « faille critique » et alerte |
 | 7 | Dépendance inventée | 30,0 | 70 % | plafond « dépendance inexistante » et alerte |
 | 8 | Sans tests | masqué : Insufficient evidence | 35 % | la couverture est sous 50 % |
-| 9 | Erreur de syntaxe | masqué : Insufficient evidence | 10 % | ligne de l'erreur, modules dépendants non évalués |
+| 9 | Erreur de syntaxe | masqué : Insufficient evidence | 0 % | ligne de l'erreur, modules dépendants non évalués |
 
 ## Contenu à coller
 
