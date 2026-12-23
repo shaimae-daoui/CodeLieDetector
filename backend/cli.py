@@ -7,6 +7,7 @@ from pathlib import Path
 
 from backend.pipeline import run_pipeline
 from backend.schemas import Severity
+from backend.scoring import compute_score
 
 EXIT_OK = 0
 EXIT_REFUSED = 1       # entrée vide, introuvable ou non Python
@@ -79,11 +80,41 @@ def _print_module(m):
         _print_evidence(e)
 
 
-def _print_report(path, parsed, modules):
+def _num(value):
+    """Nombre à une décimale, avec la virgule française."""
+    return f"{value:.1f}".replace(".", ",")
+
+
+def _print_criterion(c):
+    """Affiche la ligne d'un critère McCall."""
+    note = "non évalué" if c.score is None else _num(c.score)
+    print(f"  {c.label:<15} poids {c.weight:>3}   note {note:>10}   "
+          f"vérifié {round(c.verified * 100):>3} %")
+
+
+def _print_score(score):
+    """Affiche le Trust Score, la couverture, le plafond, les alertes et le détail."""
+    print("\nScore")
+    if score.trust_score is None:
+        print("  Trust Score : Insufficient evidence")
+    else:
+        print(f"  Trust Score : {_num(score.trust_score)} / 100")
+    print(f"  Verification Coverage : {_num(score.coverage)} %")
+    if score.capped:
+        print(f"  Plafond de 30 appliqué : {score.cap_reason}")
+    for alert in score.alerts:
+        print(f"  Alerte : {alert}")
+    for c in score.criteria:
+        _print_criterion(c)
+
+
+def _print_report(path, parsed, modules, score=None):
     print(f"Fichier : {path}")
     _print_parsed(parsed)
     for m in modules:
         _print_module(m)
+    if score is not None:
+        _print_score(score)
 
 
 def _exit_code(parsed, modules):
@@ -122,13 +153,15 @@ def main(argv=None):
         return EXIT_REFUSED
 
     parsed, modules = run_pipeline(code, test_code, overrides)
+    score = compute_score(modules)
 
     if args.json:
         print(json.dumps({"parser": asdict(parsed),
-                          "modules": [m.model_dump(mode="json") for m in modules]},
+                          "modules": [m.model_dump(mode="json") for m in modules],
+                          "score": score.model_dump(mode="json")},
                          indent=2, ensure_ascii=False))
     else:
-        _print_report(Path(args.file), parsed, modules)
+        _print_report(Path(args.file), parsed, modules, score)
     return _exit_code(parsed, modules)
 
 
