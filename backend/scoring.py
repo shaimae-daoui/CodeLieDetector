@@ -86,6 +86,18 @@ def _reason(module, name):
     return f"module « {name} » : {_val(module.status)}"
 
 
+def _syntax_error(static):
+    """Vrai si l'analyse statique s'est arrêtée sur une erreur de syntaxe (bandit n'a pas tourné)."""
+    return static is not None and any("syntax" in e.type.lower() for e in static.evidences)
+
+
+def _static_reason(static):
+    """Explique pourquoi l'analyse statique ne permet pas d'évaluer un critère."""
+    if _syntax_error(static):
+        return "code non analysable (erreur de syntaxe)"
+    return _reason(static, "static")
+
+
 def _ratio(done, total):
     return 100.0 * min(done, total) / total
 
@@ -138,20 +150,26 @@ def _dependency_share(deps):
     return 1.0 if total == 0 else max(0.0, (checked - unverified) / total)
 
 
-def _integrite(results):
-    deps, static = _find(results, "dependencies"), _find(results, "static")
-    dep_share = _dependency_share(deps)
-    sec_share = 1.0 if _ok(static) else 0.0
-    verified = (dep_share + sec_share) / 2
-    if verified == 0:
-        return _unevaluated("dependencies, static",
-                            "non évalué : " + _reason(deps, "dependencies")
-                            + " ; " + _reason(static, "static"))
+def _integrity_defects(deps, static, secure):
+    """Preuves qui pénalisent l'Intégrité : dépendances et alertes bandit."""
     evidences = []
     if _ok(deps):
         evidences += [e for e in deps.evidences if e.type not in NOT_A_DEFECT]
-    if _ok(static):
+    if secure:
         evidences += [e for e in static.evidences if e.type.startswith("bandit:")]
+    return evidences
+
+
+def _integrite(results):
+    deps, static = _find(results, "dependencies"), _find(results, "static")
+    dep_share = _dependency_share(deps)
+    secure = _ok(static) and not _syntax_error(static)
+    verified = (dep_share + (1.0 if secure else 0.0)) / 2
+    if verified == 0:
+        return _unevaluated("dependencies, static",
+                            "non évalué : " + _reason(deps, "dependencies")
+                            + " ; " + _static_reason(static))
+    evidences = _integrity_defects(deps, static, secure)
     penalty = sum(PENALTY.get(_val(e.severity), 0) for e in evidences)
     detail = f"{len(evidences)} problème(s) de sécurité ou de dépendance ; " \
              f"{round(dep_share * 100)} % des imports vérifiés sur PyPI"
@@ -179,19 +197,25 @@ def _halstead_score(v):
 def _maintenabilite(results):
     static = _find(results, "static")
     mccabe, halstead = _metric(static, "mccabe_max"), _metric(static, "halstead_volume")
+    if _syntax_error(static):
+        return _unevaluated("static", "non évalué : " + _static_reason(static))
     if not _ok(static) or (mccabe is None and halstead is None):
         return _unevaluated("static", "non évalué : " + _reason(static, "static")
                             + " (aucune mesure McCabe ou Halstead)")
     parts, notes = [], []
     if mccabe is not None:
-        parts.append(_mccabe_score(mccabe)); notes.append(f"McCabe max {mccabe:g}")
+        parts.append(_mccabe_score(mccabe))
+        notes.append(f"McCabe max {mccabe:g}")
     if halstead is not None:
-        parts.append(_halstead_score(halstead)); notes.append(f"volume de Halstead {halstead:g}")
+        parts.append(_halstead_score(halstead))
+        notes.append(f"volume de Halstead {halstead:g}")
     return sum(parts) / len(parts), 1.0, "static", ", ".join(notes)
 
 
 def _testabilite(results):
     mutation = _find(results, "mutation")
+    if mutation is None:
+        return _unevaluated("mutation", "non évalué : mutation non demandée")
     if not _ok(mutation):
         return _unevaluated("mutation", "non évalué : " + _reason(mutation, "mutation"))
     total, killed = _metric(mutation, "mutants_total"), _metric(mutation, "mutants_killed")
