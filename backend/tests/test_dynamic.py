@@ -37,3 +37,25 @@ def test_reproducible_failing_input():
     b = run_dynamic_tests(CRASH, PROP)
     assert a.evidences[0].input == b.evidences[0].input
     assert "--hypothesis-seed=0" in a.evidences[0].command
+
+
+def test_metrics_count_tests_and_properties():
+    r = run_dynamic_tests(GOOD, TESTS + "\n" + PROP)
+    m = r.metrics
+    assert (m["tests_total"], m["tests_passed"]) == (2, 2)
+    assert (m["properties_total"], m["properties_passed"]) == (1, 1)
+
+
+def test_metrics_with_failures():
+    r = run_dynamic_tests(BAD, TESTS + "\n" + PROP)
+    m = r.metrics
+    assert (m["tests_total"], m["tests_passed"]) == (2, 0)
+    assert (m["properties_total"], m["properties_passed"]) == (1, 0)
+
+
+def test_property_detection():
+    from backend.modules.dynamic_tests import _property_tests
+    code = ("import hypothesis\n@hypothesis.given(1)\ndef test_a(): pass\n"
+            "@given\ndef test_b(): pass\ndef test_c(): pass\n")
+    assert _property_tests(code) == {"test_a", "test_b"}
+    assert _property_tests("def f(:") == set()
