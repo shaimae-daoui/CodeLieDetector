@@ -151,14 +151,17 @@ class _Doc:
         return False
 
     def put(self, x, y, text, font="n", size=10, color=BLACK):
+        """Écrit un texte à une position donnée."""
         self._emit(b"BT /%b %g Tf %g %g %g rg %g %g Td (%b) Tj ET" % (
             self.FONT_NAMES[font].encode(), size, *color, x, y, _escape(text)))
 
     def rule(self, y, color=GREY):
+        """Trace un filet horizontal."""
         self._emit(b"%g %g %g RG 0.6 w %g %g m %g %g l S" % (
             *color, MARGIN, y, PAGE_W - MARGIN, y))
 
     def lines(self, lines, font="n", size=10, indent=0, color=BLACK, bold_first=False):
+        """Écrit des lignes de texte à la suite, avec saut de page si besoin."""
         leading = size * 1.3
         for i, line in enumerate(lines):
             self.ensure(leading)
@@ -167,10 +170,12 @@ class _Doc:
                      "b" if (bold_first and i == 0) else font, size, color)
 
     def paragraph(self, text, font="n", size=10, indent=0, color=BLACK, after=4):
+        """Écrit un paragraphe en le découpant à la largeur de la page."""
         self.lines(_wrap(text, font, size, CONTENT_W - indent), font, size, indent, color)
         self.y -= after
 
     def heading(self, text):
+        """Écrit un titre de section souligné."""
         self.ensure(50)
         self.y -= 14
         self.lines([text], "b", 13, color=NAVY)
@@ -178,6 +183,7 @@ class _Doc:
         self.y -= 8
 
     def bullet(self, text, color=BLACK):
+        """Écrit un élément de liste à puce."""
         wrapped = _wrap(text, "n", 10, CONTENT_W - 14)
         self.ensure(13 * min(len(wrapped), 3))
         first = True
