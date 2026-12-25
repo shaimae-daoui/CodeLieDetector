@@ -141,6 +141,8 @@ def _build_parser():
 
 
 def main(argv=None):
+    """Point d'entrée de la ligne de commande ; renvoie le code de sortie
+    (0 ok, 1 refus, 2 erreur de syntaxe, 3 preuve critique)."""
     args = _build_parser().parse_args(argv)
 
     code, test_code, error = _load_inputs(args)
