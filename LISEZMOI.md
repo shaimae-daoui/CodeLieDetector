@@ -71,4 +71,4 @@ Les scénarios de démonstration, avec le code à coller et les résultats atten
 - Les poids et les seuils du score sont des hypothèses de travail.
 - Un import de module local est traité comme un paquet PyPI et peut donner une fausse alerte de dépendance inexistante.
 - Dans le PDF, les caractères hors de l'alphabet latin étendu sont remplacés par un point d'interrogation.
-- La comparaison entre code d'IA et code humain (BF12, option du cahier des charges) n'est pas implémentée.
+- La comparaison entre code d'IA et code humain (BF12, option du cahier des charges) n'est pas implémentée.- L'authenticité d'un paquet n'est pas calculée : elle reste « Not verified », comme le demande le cahier des charges.
